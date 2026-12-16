@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GLA: A Generalist via Latent Actions for Real-World Robot Manipulation</title>
+<meta name="description" content="GLA is a VLA model pretrained on 14.1k hours of heterogeneous videos using latent action supervision from MVP-LAM v2.">
+<link rel="preload" href="fonts/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v=71k">
+<script>document.documentElement.classList.add('js')</script>
+</head>
+<body>
+
+<header class="top" id="top">
+  <div class="top-row">
+    <a class="brand" href="#hero"><span class="brand-name">GLA</span><span class="brand-sec" id="brand-sec" aria-live="polite"></span></a>
+    <nav class="links" aria-label="Project">
+    </nav>
+  </div>
+  <nav class="tabs" id="tabs" aria-label="Sections">
+    <a href="#overview">Overview</a>
+    <a href="#latent-actions">MVP-LAM v2</a>
+    <a href="#model">GLA</a>
+    <a href="#data">Data</a>
+    <a href="#simulation">Simulation</a>
+    <a href="#real-world">Real World</a>
+    <a href="#zero-shot">Zero-Shot</a>
+    <a href="#agentic">Agent</a>
+    <a href="#analysis">Analysis</a>
+  </nav>
+</header>
+
+<nav class="toc" id="toc" aria-label="Contents">
+  <p class="toc-title">Contents</p>
+  <ol>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#latent-actions">MVP-LAM v2</a></li>
+    <li><a href="#model">GLA</a></li>
+    <li><a href="#data">Pretraining data</a></li>
+    <li><a href="#simulation">Simulation</a></li>
+    <li><a href="#real-world">Real world</a>
+      <ol>
+        <li><a href="#rw-ft">Task-specific finetuning</a></li>
+        <li><a href="#rw-ood">Out-of-distribution</a></li>
+      </ol>
+    </li>
+    <li><a href="#zero-shot">Zero-shot</a>
+      <ol>
+        <li><a href="#zs-videos">Rollouts</a></li>
+        <li><a href="#zs-results">Results</a></li>
+      </ol>
+    </li>
+    <li><a href="#agentic">Agent</a>
+      <ol>
+        <li><a href="#agentic-system">Framework</a></li>
+        <li><a href="#agentic-videos">Rollouts</a></li>
+      </ol>
+    </li>
+    <li><a href="#analysis">Analysis</a>
+      <ol>
+        <li><a href="#ablation">What pretraining adds</a></li>
+        <li><a href="#efficiency">Less data and compute</a></li>
+      </ol>
+    </li>
+  </ol>
+</nav>
+
+<main>
+<section class="hero" id="hero">
+  <h1 class="paper-title">A <span class="ini g">G</span>eneralist via <span class="ini l">L</span>atent <span class="ini a">A</span>ctions <span class="l2">for Real-World Robot Manipulation</span></h1>
+  <div class="authors">
+    <p class="au-list"><span class="au"><a href="https://jm-this.github.io/" target="_blank" rel="noopener">Jung Min Lee</a><sup>1,2,*</sup></span> <span class="au"><a href="https://underthelights.github.io/" target="_blank" rel="noopener">Kyuhwan Shim</a><sup>1,*</sup></span> <span class="au"><a href="https://dowonkimn.github.io/" target="_blank" rel="noopener">Dowon Kim</a><sup>1</sup></span> <span class="au"><a href="https://sites.google.com/view/jisungkim" target="_blank" rel="noopener">Jisung Kim</a><sup>1</sup></span><br class="au-br"> <span class="au">Sihaeng Lee<sup>1</sup></span> <span class="au"><a href="https://scholar.google.com/citations?user=Y6DTyj4AAAAJ" target="_blank" rel="noopener">Seung Hwan Kim</a><sup>1</sup></span> <span class="au"><a href="https://scholar.google.com/citations?user=HPd_1LMAAAAJ" target="_blank" rel="noopener">Jinhyung Kim</a><sup>1,&dagger;</sup></span> <span class="au"><a href="https://scholar.google.com/citations?user=j98IWfoAAAAJ" target="_blank" rel="noopener">Jungwoo Lee</a><sup>2,&dagger;</sup></span></p>
+    <p class="au-affil"><span><sup>1</sup>Physical Intelligence Lab, LG AI Research</span> <span><sup>2</sup>Seoul National University</span></p>
+    <p class="au-note"><span><sup>*</sup>Equal contribution</span> <span><sup>&dagger;</sup>Corresponding author</span></p>
+  </div>
+  <div class="cta" id="cta">
+    <a class="btn" href="https://arxiv.org/abs/2612.18079" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1.5h5.5L13 5v9.5H4z M9.5 1.5V5H13"/></svg>Paper</a>
+    <a class="btn" aria-disabled="true" title="Coming soon"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 4 1.5 8l4 4M10.5 4l4 4-4 4"/></svg>Code<span class="soon">Coming soon</span></a>
+    <a class="btn" aria-disabled="true" title="Coming soon"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 14 4.75v6.5L8 14.5 2 11.25v-6.5z M2 4.75 8 8l6-3.25 M8 8v6.5"/></svg>Model<span class="soon">Coming soon</span></a>
+    <a class="btn" href="#cite"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.5c-2 0-2 1-2 2.5v1.5c0 1-.5 1.5-1.5 1.5 1 0 1.5.5 1.5 1.5V11c0 1.5 0 2.5 2 2.5M10 2.5c2 0 2 1 2 2.5v1.5c0 1 .5 1.5 1.5 1.5-1 0-1.5.5-1.5 1.5V11c0 1.5 0 2.5-2 2.5"/></svg>BibTeX</a>
+  </div>
+
+  <figure class="film" id="film">
+    <video id="teaser" src="videos/gla_overview.mp4?v=42" poster="videos/gla_overview.jpg?v=17" autoplay muted loop playsinline></video>
+    <div class="film-bar">
+      <button type="button" class="film-play" id="film-play" aria-label="Pause"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="i-pause" d="M4 3h3v10H4zM9 3h3v10H9z"/><path class="i-play" d="M4.5 2.5v11l9-5.5z"/></svg></button>
+      <span class="clock" id="film-clock">0:00</span>
+      <input type="range" id="film-seek" min="0" max="1000" value="0" step="1" aria-label="Seek">
+      <span class="clock" id="film-len">3:44</span>
+      <button type="button" class="film-fs" id="film-fs" aria-label="Full screen"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg></button>
+    </div>
+  </figure>
+
+</section>
+
+<section class="sec band" id="overview">
+  <div class="prose reveal">
+    <h2>Introducing GLA</h2>
+    <p>Vision-language-action (VLA) models have shown promising results toward generalist robot manipulation, but they require large-scale action-labeled data, which remain expensive to collect: robot demonstrations typically require human teleoperation, specialized hardware setups, and careful data curation. Web-scale human videos capture diverse physical interactions, but they lack action labels for supervised learning.</p>
+    <p>We introduce <b>GLA</b>, a VLA model pretrained on 14.1k hours of heterogeneous videos using latent action supervision. To this end, we develop <b>MVP-LAM v2</b>, an extension of MVP-LAM that learns task-relevant and view-consistent latent actions in an unsupervised manner. These latent actions are used to jointly train GLA on latent action prediction and robot action prediction.</p>
+  </div>
+</section>
+
+<section class="sec" id="latent-actions">
+  <div class="prose reveal">
+    <h2>MVP-LAM v2</h2>
+    <p>Human-to-robot retargeting requires embodiment-specific kinematic information and must be adapted for each target robot, limiting scalability to heterogeneous videos and direct transfer to unseen embodiments. While latent action learning avoids this by learning unified labels from diverse videos, the learned latent actions remain susceptible to task-irrelevant visual changes, such as camera motion and background activity.</p>
+    <p>MVP-LAM v2 is a two-stage framework that works on features from a frozen DINOv2 encoder, with the encoder and decoder sharing their parameters across all viewpoints. <b>Stage 1</b> learns task-irrelevant latent actions for each viewpoint, conditioned on the T5 embedding of the task description. <b>Stage 2</b> freezes the Stage 1 query and codebook and introduces view-summarizing (VS) layers, which aggregate the view-specific latent actions of a varying number of viewpoints into a shared latent action that reconstructs the next observation for each viewpoint. The frozen MVP-LAM v2 then serves as a teacher that provides latent action supervision for GLA.</p>
+  </div>
+  <figure class="wide panel grid reveal" id="lam-fig">
+    <div class="dg-ctrl">
+      <div class="seg" role="group" aria-label="Figure">
+        <button type="button" data-stage="1">Stage 1 &middot; Task-irrelevant</button>
+        <button type="button" data-stage="2" class="on" aria-pressed="true">Stage 2 &middot; View-consistent</button>
+      </div>
+    </div>
+    <div class="dg-scroll" id="lam-diagram"></div>
+  </figure>
+</section>
+
+<section class="sec band" id="model">
+  <div class="prose reveal">
+    <h2>GLA Model</h2>
+    <p>GLA combines the Qwen3.5-4B VLM with a flow-matching diffusion transformer (DiT) action expert. The VLM takes as input the current multi-view observations together with a language instruction and proprioceptive information.</p>
+    <p>During pretraining, GLA is optimized with two complementary objectives. The VLM learns to predict the discrete latent actions generated by the frozen MVP-LAM v2: we add 16 latent action tokens to the VLM vocabulary and train the VLM to autoregressively predict 4 latent actions for every video sample. The action expert learns executable robot actions through flow matching on robot samples with action labels. It predicts action chunks of 16 steps in a unified 60-dimensional action space that includes delta end-effector poses and absolute joint positions, with a binary mask for the valid dimensions of each embodiment. At inference, the learned flow is solved with four Euler steps.</p>
+  </div>
+  <figure class="wide panel grid reveal" id="model-fig">
+    <div class="dg-ctrl"></div>
+    <div class="dg-scroll" id="model-diagram"></div>
+    <figcaption id="model-cap"></figcaption>
+  </figure>
+</section>
+
+<section class="sec" id="data">
+  <div class="prose reveal">
+    <h2>Pretraining on Human and Robot Videos</h2>
+    <p>We train MVP-LAM v2 and GLA on a total of 14.1k hours of heterogeneous robot and human video data. For robot datasets, we standardize state and action representations across embodiments using embodiment-specific URDFs and kinematic models, constructing both delta end-effector pose and joint-position representations. Since robot datasets often have limited language diversity, with annotations missing for some demonstrations, we generate new language annotations for robot demonstrations using Qwen3.8-27B, following the language relabeling strategy of MolmoAct2.</p>
+  </div>
+  <figure class="wide panel reveal">
+    <div class="panel-head">
+      <p class="panel-title">Mixture composition</p>
+      <ul class="legend"><li><i class="sw lam"></i>MVP-LAM v2</li><li><i class="sw ours"></i>GLA</li></ul>
+    </div>
+    <p class="ds-summary">Human video makes up <b>44%</b> of the MVP-LAM v2 mixture and <b>30%</b> of the GLA mixture.</p>
+    <div class="ds" id="ds-chart"></div>
+    <figcaption>Fraction of samples drawn from each dataset (%), from the paper&rsquo;s Figure 3. Other groups the remaining ten datasets.</figcaption>
+  </figure>
+</section>
+
+<section class="sec band" id="simulation">
+  <div class="prose reveal">
+    <h2>Simulation Benchmarks</h2>
+    <p>We evaluate three capabilities that are important for generalist manipulation models. <b>Task-specific adaptation</b>: we evaluate models on LIBERO and RoboCasa-GR1 after finetuning on the corresponding task-specific training data; the embodiment of RoboCasa-GR1 is not included in our pretraining dataset. <b>Out-of-distribution generalization</b>: we finetune GLA on the standard LIBERO training set and directly evaluate the checkpoint on LIBERO-Plus and LIBERO-Para, which measure robustness to visual, spatial, and language variations. <b>Zero-shot generalization</b>: we use RoboLab-120 and MolmoSpaces without task-specific finetuning on the target benchmark.</p>
+  </div>
+  <div class="wide panel reveal">
+    <div class="panel-head">
+      <div class="seg" role="tablist" aria-label="Capability" id="sim-tabs">
+        <button type="button" role="tab" data-group="0" class="on" aria-selected="true">Task-specific adaptation</button>
+        <button type="button" role="tab" data-group="1" aria-selected="false">OOD generalization</button>
+        <button type="button" role="tab" data-group="2" aria-selected="false">Zero-shot generalization</button>
+      </div>
+      <p class="panel-sub">Success rate (%)</p>
+    </div>
+    <div class="minis sim" id="sim-bars"></div>
+    <p class="note">GLA is purple; &pi;<sub>0.5</sub> is teal, GR00T N1.7 amber, and MolmoAct2 slate blue. N/A: baselines pretrained on single-arm robot datasets are excluded from RoboCasa-GR1. The LIBERO, LIBERO-Plus and LIBERO-Para axes do not start at 0. Hover or focus a bar for its value.</p>
+  </div>
+</section>
+
+<section class="sec" id="real-world">
+  <div class="prose reveal">
+    <h2>Real-World Evaluation</h2>
+    <p>We use the single-arm ROBOTIS OMY and the bimanual ROBOTIS AI Worker. Neither robot is included in the pretraining dataset of GLA. As in the simulation benchmarks, we consider task-specific finetuning, out-of-distribution generalization, and zero-shot generalization, and report task progress, which measures partial task completion with 95% confidence intervals.</p>
+  </div>
+  <figure class="wide panel white reveal">
+    <img src="figures/fig_robotis_platforms.jpg" width="2000" height="1032" loading="lazy" alt="ROBOTIS OMY and ROBOTIS AI Worker FFW-SG2 with their cameras, arms, grippers, lift and base labeled, and the three camera images each robot provides.">
+    <figcaption>Hover or tap a camera to see its view. On both platforms, we use three camera views.</figcaption>
+  </figure>
+
+  <div class="prose reveal" id="rw-ft">
+    <h3>Task-Specific Finetuning</h3>
+    <p>For each task, we collect task-specific demonstrations for finetuning. GLA achieves the highest average task progress of <b>80%</b>, consistently outperforming the evaluated generalist policies on both embodiments.</p>
+  </div>
+  <div class="wide zs" id="ft-videos"></div>
+  <figure class="wide panel reveal" id="rw-results">
+    <div class="panel-head">
+      <p class="panel-title">Task progress (%)</p>
+      <ul class="legend"><li><i class="sw ours"></i>GLA</li><li><i class="sw" style="--c:var(--teal)"></i><span><i>&pi;</i><sub>0.5</sub></span></li><li><i class="sw" style="--c:var(--molmo)"></i>MolmoAct2</li><li><i class="sw" style="--c:var(--amber)"></i>GR00T N1.7</li></ul>
+    </div>
+    <div id="rw-bars"></div>
+  </figure>
+
+  <div class="prose reveal" id="rw-ood">
+    <h3>Out-of-Distribution Generalization</h3>
+    <p>We directly evaluate the task-specific finetuned checkpoints without any additional adaptation to the OOD setting. GLA achieves <b>80%</b> task progress under novel camera viewpoints and <b>59%</b> in novel environments, where it outperforms the baselines by a wider margin.</p>
+  </div>
+  <div class="o3d-pair">
+  <figure class="wide panel reveal o3d" id="o3d">
+    <div class="panel-head">
+      <p class="panel-title">Novel View</p>
+      <ul class="legend"><li><i class="sw" style="--c:#1d1e22"></i>training</li><li><i class="sw ours"></i>unseen</li></ul>
+    </div>
+    <div class="oodx-chips o3d-chips" role="tablist" aria-label="Novel viewpoint">
+      <button type="button" role="tab" data-v="all" class="on" aria-selected="true">All cameras</button>
+      <button type="button" role="tab" data-v="1">View 1</button>
+      <button type="button" role="tab" data-v="2">View 2</button>
+      <button type="button" role="tab" data-v="3">View 3</button>
+    </div>
+    <div class="o3d-grid">
+      <div class="o3d-view" id="o3d-view">
+        <span class="o3d-hint">Drag to orbit</span>
+        <div class="o3d-bar"><i id="o3d-prog"></i></div>
+      </div>
+      <div class="o3d-side">
+        <figure class="o3d-ph a"><img id="o3d-a" src="figures/ood/views_full/train_side.jpg" width="640" height="480" alt="Training camera view."><figcaption id="o3d-a-cap">Training camera</figcaption></figure>
+        <figure class="o3d-ph b"><img id="o3d-b" src="figures/ood/views_full/v1_side.jpg" width="640" height="480" alt="Unseen camera view."><figcaption id="o3d-b-cap">View 1</figcaption></figure>
+        <button type="button" class="o3d-fly" id="o3d-fly" disabled><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.5v11l9-5.5z"/></svg>Fly from training to unseen</button>
+      </div>
+    </div>
+  </figure>
+  <figure class="wide panel reveal o3d e3d" id="e3d">
+    <div class="panel-head">
+      <p class="panel-title">Novel Env</p>
+      <ul class="legend"><li><i class="sw" style="--c:#1d1e22"></i>training</li><li><i class="sw ours"></i>unseen</li></ul>
+    </div>
+    <div class="e3d-ctl">
+      <div class="oodx-chips o3d-chips" role="tablist" aria-label="Task">
+        <button type="button" role="tab" data-t="veg" class="on" aria-selected="true">Vegetable Collection</button>
+        <button type="button" role="tab" data-t="dish" aria-selected="false">Empty Dishwasher</button>
+      </div>
+    </div>
+    <div class="o3d-grid">
+      <div class="o3d-view e3d-view" id="e3d-view">
+        <span class="o3d-hint">Drag to orbit</span>
+        <div class="seg e3d-seg" role="tablist" aria-label="Environment">
+          <button type="button" role="tab" data-s="train" class="on" aria-selected="true">Training</button>
+          <button type="button" role="tab" data-s="unseen" aria-selected="false">Unseen</button>
+        </div>
+      </div>
+      <div class="o3d-side e3d-side">
+        <figure class="o3d-ph a" id="e3d-pa"><img id="e3d-a" src="figures/ood/t4_train.jpg" width="640" height="360" alt="Training environment seen by the head camera."><figcaption>Training &middot; head camera</figcaption></figure>
+        <figure class="o3d-ph b dim" id="e3d-pb"><img id="e3d-b" src="figures/ood/t4_unseen.jpg" width="640" height="360" alt="Unseen environment seen by the head camera."><figcaption>Unseen &middot; head camera</figcaption></figure>
+      </div>
+    </div>
+  </figure>
+  </div>
+  <div class="wide zs" id="ood-videos"></div>
+  <figure class="wide panel reveal" id="ood-results">
+    <div class="panel-head">
+      <p class="panel-title">Task progress without adaptation (%)</p>
+      <ul class="legend"><li><i class="sw ours"></i>GLA</li><li><i class="sw" style="--c:var(--teal)"></i><span><i>&pi;</i><sub>0.5</sub></span></li><li><i class="sw" style="--c:var(--molmo)"></i>MolmoAct2</li><li><i class="sw" style="--c:var(--amber)"></i>GR00T N1.7</li></ul>
+    </div>
+    <div id="ood-bars"></div>
+  </figure>
+</section>
+
+<section class="sec band" id="zero-shot">
+  <div class="prose reveal">
+    <h2>Zero-Shot Generalization</h2>
+    <p>We separately post-train GLA on approximately 300 hours of multi-task data collected using AI Worker and evaluate the resulting checkpoint on held-out tasks without any additional finetuning. No demonstrations of the held-out tasks are included in the post-training dataset, and the objects and environments used for evaluation are also unseen during post-training. GLA achieves <b>80%</b> average task progress on the held-out tasks.</p>
+  </div>
+  <div class="wide zs" id="zs-videos"></div>
+  <figure class="wide panel reveal" id="zs-results">
+    <div class="panel-head">
+      <p class="panel-title">Task progress on held-out tasks (%)</p>
+      <ul class="legend"><li><i class="sw ours"></i>GLA</li><li><i class="sw" style="--c:var(--teal)"></i><span><i>&pi;</i><sub>0.5</sub></span></li><li><i class="sw" style="--c:var(--molmo)"></i>MolmoAct2</li><li><i class="sw" style="--c:var(--amber)"></i>GR00T N1.7</li></ul>
+
+    </div>
+    <div id="zs-bars"></div>
+    <figcaption>Clips above show one trial per model at 3&times; speed; the chart aggregates all trials. Click a task to watch its rollouts.</figcaption>
+  </figure>
+</section>
+
+<section class="sec" id="agentic">
+  <div class="prose reveal">
+    <h2>Agentic GLA</h2>
+  </div>
+  <figure class="wide panel fw2-panel reveal" id="agentic-framework">
+    <div class="panel-head"><p class="panel-title">Agentic execution framework</p><p class="panel-sub" id="fw-phase">Hover a block for details</p></div>
+    <div class="fw2-wrap"><div class="fw2-inner" id="fw2-inner"><svg class="fw2" id="fw2" viewBox="34 30 1060 528" role="img" aria-label="Agentic execution framework"><defs><marker id="fw-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M1 1L9 5L1 9" fill="none" stroke="#1d1d1f" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker></defs><g class="blk" id="fw-in-sys" data-tip="System prompt: execution guidelines and rules, summarized from the policy-specific exploration on the development seed." tabindex="0"><rect class="hl" x="38" y="35" width="172" height="70" rx="6"/><rect class="dot" x="41" y="38" width="166" height="64"/><text class="tb" x="50" y="57" text-anchor="start">System Prompt</text><text class="tg" x="60" y="76" text-anchor="start">guidelines</text><text class="tg" x="60" y="97" text-anchor="start">rules</text></g><g class="blk" id="fw-in-mem" data-tip="MEMORY.md: global and task-wise memory of successful strategies and observed failures from the development seed, used without further updates during evaluation." tabindex="0"><rect class="hl" x="213" y="35" width="163" height="70" rx="6"/><rect class="dot" x="216" y="38" width="157" height="64"/><text class="tb" x="225" y="57" text-anchor="start">MEMORY.md</text><text class="tg" x="235" y="76" text-anchor="start">global memory</text><text class="tg" x="235" y="97" text-anchor="start">task-wise memory</text></g><g class="blk" id="fw-in-task" data-tip="Task instruction from the benchmark." tabindex="0"><rect class="hl" x="377" y="35" width="181" height="70" rx="6"/><rect class="dot" x="380" y="38" width="175" height="64"/><text class="tb" x="389" y="57" text-anchor="start">Task Instruction</text><text class="tg" x="398" y="82" text-anchor="start"><tspan id="fw-typed">“Turn on the stove”</tspan></text></g><g class="blk" id="fw-agent" data-node="agent" data-tip="Agent: an LLM planner in Codex CLI (Qwen 3.8-Flash-Next or DeepSeek V4.1 Flash). Based on visual observations and robot state, it selects between invoking the VLA and executing scripted control primitives." tabindex="0"><rect class="hl" x="38" y="136" width="520" height="55" rx="4"/><path class="box" d="M198 139H41V188H555V139H405"/><rect class="pill" x="198" y="128" width="207" height="28" rx="7"/><text class="tp" x="301.5" y="148.12" text-anchor="middle" style="font-size:17px">Agent</text><text class="tg" x="55" y="180" text-anchor="start">Qwen 3.8-Flash-Next / DeepSeek V4.1 Flash</text><text class="tg" x="415" y="180" text-anchor="start">Codex CLI</text></g><g class="blk" id="fw-mcp" data-node="mcp" data-tip="MCP server: one tool call is one request from the agent." tabindex="0"><rect class="hl" x="38" y="226" width="520" height="120" rx="4"/><path class="box" d="M198 229H41V343H555V229H405"/><rect class="pill" x="198" y="208" width="207" height="27" rx="7"/><text class="tp" x="301.5" y="227.62" text-anchor="middle" style="font-size:17px">MCP Server</text></g><g class="blk" id="fw-g-vla" data-link="vla" data-tip="VLA tools invoke GLA. gla_pick: grasp; stops once the arm lifts with the gripper closed. gla_run: runs until the task succeeds or the chunk budget ends." tabindex="0"><rect class="hl" x="46" y="247" width="163" height="70" rx="5"/><rect class="ibox" x="49" y="250" width="157" height="64" rx="3"/><text class="tb c-vla" x="58" y="269" text-anchor="start">VLA</text><rect class="lhl" data-f="gla_pick" x="61" y="274" width="137" height="18" rx="3"/><text class="tc" x="68" y="288" text-anchor="start">gla_pick</text><rect class="lhl" data-f="gla_run" x="61" y="293" width="137" height="18" rx="3"/><text class="tc" x="68" y="307" text-anchor="start">gla_run</text></g><g class="blk" id="fw-g-prim" data-link="script" data-tip="Primitive actions: scripted end-effector commands that handle positioning, transport, release, and pushing." tabindex="0"><rect class="hl" x="215" y="247" width="164" height="92" rx="5"/><rect class="ibox" x="218" y="250" width="158" height="86" rx="3"/><text class="tb c-prim" x="227" y="269" text-anchor="start">Primitive Action</text><rect class="lhl" data-f="move_pose" x="230" y="274" width="138" height="18" rx="3"/><text class="tc" x="237" y="288" text-anchor="start">move_pose</text><rect class="lhl" data-f="rotate_wrist" x="230" y="292" width="138" height="18" rx="3"/><text class="tc" x="237" y="306" text-anchor="start">rotate_wrist</text><rect class="lhl" data-f="set_gripper" x="230" y="311" width="138" height="18" rx="3"/><text class="tc" x="237" y="325" text-anchor="start">set_gripper</text></g><g class="blk" id="fw-g-obs" data-link="perc" data-tip="Observation tools: after each physical tool call the agent receives RGB observations and robot proprioception; depth is accessed through 3D localization tools." tabindex="0"><rect class="hl" x="385" y="247" width="163" height="92" rx="5"/><rect class="ibox" x="388" y="250" width="157" height="86" rx="3"/><text class="tb c-obs" x="397" y="269" text-anchor="start">Observe</text><rect class="lhl" data-f="view_env_state" x="400" y="274" width="137" height="18" rx="3"/><text class="tc" x="407" y="288" text-anchor="start">view_env_state</text><rect class="lhl" data-f="view_camera_meta" x="400" y="293" width="137" height="18" rx="3"/><text class="tc" x="407" y="307" text-anchor="start">view_camera_meta</text><rect class="lhl" data-f="segment" x="400" y="312" width="137" height="18" rx="3"/><text class="tc" x="407" y="326" text-anchor="start">segment</text></g><g class="blk" id="fw-exec" data-tip="Execution: perception tools (SAM3, depth), the VLA server for GLA, and Python scripted motion." tabindex="0"><rect class="hl" x="38" y="363" width="305" height="190" rx="4"/><path class="box" d="M90 366H41V550H340V366H298"/><rect class="pill" x="90" y="353" width="208" height="27" rx="7"/><text class="tp" x="194.0" y="372.62" text-anchor="middle" style="font-size:17px">Execution</text></g><g class="blk" id="fw-perc" data-node="perc" data-tip="Perception tools: SAM3 segmentation and depth for 3D localization." tabindex="0"><rect class="hl" x="45" y="388" width="148" height="50" rx="8"/><rect class="pbox" x="48" y="391" width="142" height="44" rx="6"/><text class="tb" x="58" y="411" text-anchor="start">Perception Tools</text><text class="tg" x="58" y="428" text-anchor="start">SAM3</text><text class="tg" x="138" y="428" text-anchor="start">Depth</text></g><g class="blk" id="fw-srv" data-node="vla" data-tip="VLA server: serves GLA; a VLA tool call becomes action chunks." tabindex="0"><rect class="hl" x="190" y="388" width="147" height="51" rx="8"/><rect class="vbox" x="193.5" y="391" width="141" height="45" rx="6"/><text class="tb" x="263.5" y="411" text-anchor="middle">VLA server</text><text class="tg" x="263.5" y="428" text-anchor="middle">GLA serving</text></g><g class="blk" id="fw-script" data-node="script" data-tip="Python scripted motion: the agent composes perception, primitive actions and GLA calls, e.g. segment the stove, move above it, then hand over to GLA." tabindex="0"><rect class="hl" x="45" y="443" width="292" height="102" rx="8"/><rect class="sbox" x="48" y="446.5" width="286.5" height="95.5" rx="6"/><path class="shdr" d="M54 447H328.5A6 6 0 0 1 334.5 453V467H48V453A6 6 0 0 1 54 447Z"/><text class="tb" x="191" y="461" text-anchor="middle">Python scripted motion</text><rect class="lhl" data-f="segment" x="53" y="477" width="276" height="18" rx="3"/><text class="tc" x="57" y="491" text-anchor="start"><tspan class="k-seg">segment</tspan>(“stove”)</text><rect class="lhl" data-f="move_to" x="53" y="497" width="276" height="18" rx="3"/><text class="tc" x="57" y="511" text-anchor="start"><tspan class="k-mov">move_to</tspan>(xyz=[-0.03, 0.125, 1.08])</text><rect class="lhl" data-f="gla_run" x="53" y="517" width="276" height="18" rx="3"/><text class="tc" x="57" y="531" text-anchor="start"><tspan class="k-run">gla_run</tspan>(“turn on the stove”)</text></g><g class="blk" id="fw-gla" data-node="vla" data-tip="GLA predicts continuous robot actions in chunks of 8 actions." tabindex="0"><rect class="hl" x="363" y="398" width="195" height="86" rx="10"/><rect class="gla" x="366.5" y="401.5" width="188" height="79" rx="8"/><text class="tb" x="460.5" y="449" text-anchor="middle" style="font-size:22px">GLA</text></g><text class="tg" x="478" y="363" text-anchor="start">8 chunks</text><rect class="chip top" x="477.5" y="375.5" width="19" height="18.5"/><rect class="chip top" x="501" y="375.5" width="19" height="18.5"/><rect class="chip top" x="523.5" y="375.5" width="19" height="18.5"/><rect class="chip bot" x="367.5" y="486.5" width="19" height="18.5"/><rect class="chip bot" x="391" y="486.5" width="19" height="18.5"/><rect class="chip bot" x="414.5" y="486.5" width="19" height="18.5"/><rect class="chip bot" x="437.5" y="486.5" width="19" height="18.5"/><g class="blk" id="fw-env" data-node="env" data-tip="Environment (LIBERO-Pro): RGB images from the primary and wrist cameras, and proprioception. Observations are returned on demand, per tool call." tabindex="0"><rect class="hl" x="651" y="47" width="433" height="186" rx="4"/><path class="box" d="M817 50.5H654.5V229.5H1081V50.5H919"/><rect class="pill" x="817" y="38" width="102" height="28" rx="7"/><text class="tp" x="868.0" y="58.48" text-anchor="middle" style="font-size:18px">Env</text><text class="tb" x="775" y="87" text-anchor="middle">RGB Images</text><text class="tb" x="983" y="87" text-anchor="middle">Proprio. info</text><image href="videos/agentic/fw/s_init.jpg" x="665" y="97" width="106" height="106" preserveAspectRatio="xMidYMid slice"/><image href="videos/agentic/fw/s_wrist.jpg" x="779" y="97" width="106" height="106" preserveAspectRatio="xMidYMid slice"/><text class="tg" x="718" y="221" text-anchor="middle">Primary</text><text class="tg" x="832" y="221" text-anchor="middle">Wrist</text><line class="sep" x1="891" y1="72" x2="891" y2="224"/><g id="fw-prop"><text class="tg sm" x="898" y="133" text-anchor="start">eef pos. = [-0.2, 0.0, 1.17]</text><text class="tg sm" x="898" y="155" text-anchor="start">eef quat. = [1.0, 0.0, 0.0, 0.0]</text><text class="tg sm" x="898" y="177" text-anchor="start">gripper qpos. = [0.04, -0.04]</text></g></g><g class="blk" id="fw-film" data-tip="One episode of “Turn on the stove”: segment the stove, move_to above the knob, then gla_run." tabindex="0"><rect x="586" y="290" width="500" height="212" fill="#000"/><rect x="609.0" y="298" width="18" height="18" fill="#fff"/><rect x="609.0" y="474" width="18" height="18" fill="#fff"/><rect x="634.6" y="298" width="18" height="18" fill="#fff"/><rect x="634.6" y="474" width="18" height="18" fill="#fff"/><rect x="660.2" y="298" width="18" height="18" fill="#fff"/><rect x="660.2" y="474" width="18" height="18" fill="#fff"/><rect x="685.8" y="298" width="18" height="18" fill="#fff"/><rect x="685.8" y="474" width="18" height="18" fill="#fff"/><rect x="711.4" y="298" width="18" height="18" fill="#fff"/><rect x="711.4" y="474" width="18" height="18" fill="#fff"/><rect x="737.0" y="298" width="18" height="18" fill="#fff"/><rect x="737.0" y="474" width="18" height="18" fill="#fff"/><rect x="762.6" y="298" width="18" height="18" fill="#fff"/><rect x="762.6" y="474" width="18" height="18" fill="#fff"/><rect x="788.2" y="298" width="18" height="18" fill="#fff"/><rect x="788.2" y="474" width="18" height="18" fill="#fff"/><rect x="813.8" y="298" width="18" height="18" fill="#fff"/><rect x="813.8" y="474" width="18" height="18" fill="#fff"/><rect x="839.4" y="298" width="18" height="18" fill="#fff"/><rect x="839.4" y="474" width="18" height="18" fill="#fff"/><rect x="865.0" y="298" width="18" height="18" fill="#fff"/><rect x="865.0" y="474" width="18" height="18" fill="#fff"/><rect x="890.6" y="298" width="18" height="18" fill="#fff"/><rect x="890.6" y="474" width="18" height="18" fill="#fff"/><rect x="916.2" y="298" width="18" height="18" fill="#fff"/><rect x="916.2" y="474" width="18" height="18" fill="#fff"/><rect x="941.8" y="298" width="18" height="18" fill="#fff"/><rect x="941.8" y="474" width="18" height="18" fill="#fff"/><rect x="967.4" y="298" width="18" height="18" fill="#fff"/><rect x="967.4" y="474" width="18" height="18" fill="#fff"/><rect x="993.0" y="298" width="18" height="18" fill="#fff"/><rect x="993.0" y="474" width="18" height="18" fill="#fff"/><rect x="1018.6" y="298" width="18" height="18" fill="#fff"/><rect x="1018.6" y="474" width="18" height="18" fill="#fff"/><rect x="1044.2" y="298" width="18" height="18" fill="#fff"/><rect x="1044.2" y="474" width="18" height="18" fill="#fff"/><g class="frame" data-f="init"><rect class="tag t-init" x="597" y="329.5" width="116" height="25.5" rx="12.7"/><text class="tt t-init" x="655" y="349" text-anchor="middle">init</text><image href="videos/agentic/fw/c_init.jpg" x="602" y="364" width="106" height="106" preserveAspectRatio="xMidYMid slice"/></g><g class="frame" data-f="segment"><rect class="tag t-seg" x="718" y="329.5" width="116" height="25.5" rx="12.7"/><text class="tt t-seg" x="776" y="349" text-anchor="middle">segment</text><image href="videos/agentic/fw/c_segment.jpg" x="723" y="364" width="106" height="106" preserveAspectRatio="xMidYMid slice"/></g><g class="frame" data-f="move_to"><rect class="tag t-mov" x="838" y="329.5" width="116" height="25.5" rx="12.7"/><text class="tt t-mov" x="896" y="349" text-anchor="middle">move_to</text><image href="videos/agentic/fw/v_move_to.jpg" x="843" y="364" width="106" height="106" preserveAspectRatio="xMidYMid slice"/></g><g class="frame" data-f="gla_run"><rect class="tag t-run" x="959" y="329.5" width="116" height="25.5" rx="12.7"/><text class="tt t-run" x="1017" y="349" text-anchor="middle">gla_run</text><image href="videos/agentic/fw/v_gla_run.jpg" x="964" y="364" width="106" height="106" preserveAspectRatio="xMidYMid slice"/></g></g><path class="wire" id="fw-w-sys" d="M123.5 106V124" marker-end="url(#fw-ah)"/><path class="wire" id="fw-w-mem" d="M301.5 106V124" marker-end="url(#fw-ah)" marker-start="url(#fw-ah)"/><path class="wire" id="fw-w-task" d="M467.5 106V124" marker-end="url(#fw-ah)"/><path class="wire" id="fw-w-am" d="M301.5 189V207" marker-end="url(#fw-ah)" marker-start="url(#fw-ah)"/><path class="wire" id="fw-w-obs" d="M654 199.5H512V228" marker-end="url(#fw-ah)"/><path class="wire" id="fw-w-vla" d="M335 411H350.5V446H365" marker-end="url(#fw-ah)"/><path class="wire" id="fw-w-chk" d="M542.5 384.5H573V264.5H867.5V231" marker-end="url(#fw-ah)"/><path class="wire" id="fw-w-scr" d="M335 518.5H573V264.5H867.5V231" marker-end="url(#fw-ah)"/><path class="flow" data-w="w-sys" d="M123.5 106V124"/><path class="flow" data-w="w-task" d="M467.5 106V124"/><path class="flow" data-w="w-obs" d="M654 199.5H512V228"/><path class="flow" data-w="w-vla" d="M335 411H350.5V446H365"/><path class="flow" data-w="w-chk" d="M542.5 384.5H573V264.5H867.5V231"/><path class="flow" data-w="w-scr" d="M335 518.5H573V264.5H867.5V231"/><text class="tg wl" x="569" y="189" text-anchor="start">on demand</text></svg><video class="fw2-vid" data-f="move_to" muted playsinline loop preload="none" data-src="videos/agentic/fw/v_move_to.mp4" poster="videos/agentic/fw/v_move_to.jpg" style="left:76.321%;top:63.258%;width:10.000%;height:20.076%"></video><video class="fw2-vid" data-f="gla_run" muted playsinline loop preload="none" data-src="videos/agentic/fw/v_gla_run.mp4" poster="videos/agentic/fw/v_gla_run.jpg" style="left:87.736%;top:63.258%;width:10.000%;height:20.076%"></video></div></div>
+  </figure>
+  <figure class="wide panel ep reveal" id="agentic-system" aria-label="One GLA + Agent episode, step by step">
+    <div class="panel-head">
+      <div><p class="panel-title">One episode, step by step &middot; LIBERO-Pro Spatial, task perturbation</p>
+      <p class="ep-task">&ldquo;Pick the akita black bowl on the top of the wooden cabinet and place it on the plate&rdquo;</p></div>
+      <p class="panel-sub">20 planner turns &middot; 38 tool calls &middot; 3 min 58 s &middot; success</p>
+    </div>
+    <div class="ep-main">
+      <div class="ep-media">
+        <div class="ep-stage">
+          <div class="ep-3d" id="ep-3d" aria-label="3D replay of the episode: drag to orbit, scroll to zoom, double-click to reset"><span class="ep3d-hint">drag to orbit &middot; scroll to zoom &middot; double-click to reset</span></div>
+          <div class="ep-inset"><video id="ep-video" muted playsinline preload="none" data-src="videos/agentic/akita/episode.mp4?v=2" poster="videos/agentic/akita/episode.jpg?v=2"></video><span>agent view</span></div>
+          <span class="ep-step" id="ep-step"></span>
+        </div>
+        <div class="ep-stills" id="ep-stills" hidden></div>
+        <div class="ep-ctrl">
+          <button type="button" id="ep-prev" aria-label="Previous step">&larr;</button>
+          <button type="button" id="ep-play" aria-label="Pause">Pause</button>
+          <button type="button" id="ep-next" aria-label="Next step">&rarr;</button>
+          <span id="ep-media-cap"></span>
+        </div>
+      </div>
+      <ol class="ep-steps" id="ep-steps"></ol>
+    </div>
+    <p class="ep-note">The 3D scene replays the episode in its LIBERO simulation scene: robot joints, gripper and object poses from the run&rsquo;s log at every environment step (20 Hz). Planner messages are quoted from the episode log; the agent-view video plays while a physical tool call runs; stills are the SAM3 masks and wrist views the planner used.</p>
+  </figure>
+  <div class="wide zero-shot-highlight reveal">
+    <div class="zero-shot-score"><strong>96.7<span>%</span></strong><span>Average success rate &middot; LIBERO-Pro &middot; open-weight Qwen 3.8-Flash-Next</span></div>
+    <div class="zero-shot-context"><p class="kicker">GLA + Agent</p><h3>Open-weight reasoning model</h3><p>96.7% with Qwen 3.8-Flash-Next and 94.7% with DeepSeek V4.1 Flash, compared with 71.7% for ASPIRE using Claude Opus 4.6 and 96&ndash;99% for ASPIRE using proprietary frontier models.</p><a href="#agentic-videos">Watch GLA alone vs. GLA + Agent &darr;</a></div>
+  </div>
+  <figure class="wide panel reveal" id="agentic-results">
+    <div class="panel-head">
+      <p class="panel-title">Agentic control on LIBERO-Pro &middot; success rate (%)</p>
+      <ul class="legend" id="pro-legend"></ul>
+    </div>
+    <div class="pro-wrap"><div id="pro-bars"></div><div id="pro-avg"></div></div>
+    <figcaption>Position and Task perturbations on the Spatial, Object, and Goal suites. GLA + Agent uses Qwen 3.8-Flash-Next. Right: average success rate of ASPIRE with different reasoning models and of GLA + Agent with open-weight models. Hover a bar for its value.</figcaption>
+  </figure>
+  <div class="wide agentic-grid reveal" id="agentic-videos">
+      <figure class="agentic-clip"><video data-src="videos/agentic/spatial_task_t04_s03.mp4" poster="videos/agentic/spatial_task_t04_s03.jpg" muted loop playsinline preload="none"></video><figcaption><span class="kicker">Spatial &middot; Task perturbation</span>&ldquo;Pick the akita black bowl on the top of the wooden cabinet and place it on the plate.&rdquo;</figcaption></figure>
+      <figure class="agentic-clip"><video data-src="videos/agentic/object_task_t05_s05.mp4" poster="videos/agentic/object_task_t05_s05.jpg" muted loop playsinline preload="none"></video><figcaption><span class="kicker">Object &middot; Task perturbation</span>&ldquo;Pick the bbq sauce and place it in the basket.&rdquo;</figcaption></figure>
+      <figure class="agentic-clip"><video data-src="videos/agentic/object_task_t06_s05.mp4" poster="videos/agentic/object_task_t06_s05.jpg" muted loop playsinline preload="none"></video><figcaption><span class="kicker">Object &middot; Task perturbation</span>&ldquo;Pick the orange juice and place it in the basket.&rdquo;</figcaption></figure>
+      <figure class="agentic-clip"><video data-src="videos/agentic/goal_task_t05_s02.mp4" poster="videos/agentic/goal_task_t05_s02.jpg" muted loop playsinline preload="none"></video><figcaption><span class="kicker">Goal &middot; Task perturbation</span>&ldquo;Push the cream cheese to the front of the stove.&rdquo;</figcaption></figure>
+      <figure class="agentic-clip"><video data-src="videos/agentic/goal_swap_t02_s05.mp4" poster="videos/agentic/goal_swap_t02_s05.jpg" muted loop playsinline preload="none"></video><figcaption><span class="kicker">Goal &middot; Position perturbation</span>&ldquo;Put the wine bottle on the top of the drawer.&rdquo;</figcaption></figure>
+      <figure class="agentic-clip"><video data-src="videos/agentic/goal_swap_t07_s03.mp4" poster="videos/agentic/goal_swap_t07_s03.jpg" muted loop playsinline preload="none"></video><figcaption><span class="kicker">Goal &middot; Position perturbation</span>&ldquo;Turn on the stove.&rdquo;</figcaption></figure>
+  </div>
+</section>
+
+<section class="sec band" id="analysis">
+  <div class="prose reveal">
+    <h2>What Pretraining Adds</h2>
+    <p>We progressively introduce robot action pretraining, latent action supervision, and large-scale human video pretraining, starting from GLA (from scratch), which is directly finetuned without pretraining. Latent action supervision from MVP-LAM v2 and large-scale human video pretraining both contribute substantially to performance on LIBERO-Plus and RoboLab-120. Robot-only pretraining does not improve zero-shot generalization and instead degrades it. Adding latent action supervision from MVP-LAM v2 during robot pretraining recovers zero-shot generalization performance. However, neither additional robot data nor latent action supervision improves robustness to variations in language descriptions. Although recaptioning expands the vocabulary of robot data, human video annotations still span a broader region of the embedding space, indicating that large-scale human video pretraining expands the diversity of language supervision.</p>
+  </div>
+  <div class="wide pair reveal" id="ablation">
+    <figure class="panel">
+      <div class="panel-head">
+        <p class="panel-title">Success rate (%)</p>
+        <ul class="legend"><li><i class="sw" style="--c:#e4dcf8"></i>From scratch</li><li><i class="sw" style="--c:#c8b6f3"></i>+ Robot PT</li><li><i class="sw" style="--c:#a88aec"></i>+ MVP-LAM v2</li><li><i class="sw ours"></i>+ Human (GLA)</li></ul>
+      </div>
+      <div id="abl-chart"></div>
+      <figcaption>Success rates as pretraining components are progressively introduced. The y axes do not start at 0.</figcaption>
+    </figure>
+    <figure class="panel white">
+      <div class="panel-head">
+        <p class="panel-title">Instruction vocabulary &middot; t-SNE of word embeddings</p>
+        <ul class="legend"><li><i class="sw dot" style="--c:#39a2ff"></i>Robot</li><li><i class="sw dot" style="--c:#16a874"></i>Robot, recaptioned</li><li><i class="sw dot" style="--c:#9655ff"></i>Human</li></ul>
+      </div>
+      <img class="tsne" src="figures/tsne.jpg" width="961" height="944" loading="lazy" alt="t-SNE of word embeddings: human annotations spread over a wide region of their own, while robot annotations, even after recaptioning, stay in a narrower region.">
+      <figcaption>Word embeddings from human data and from robot data before and after recaptioning.</figcaption>
+    </figure>
+  </div>
+
+  <div class="prose reveal" id="efficiency">
+    <h3>Finetuning Efficiency</h3>
+    <p>We vary the number of demonstrations and finetuning epochs to evaluate data efficiency and training efficiency. GLA achieves the highest success rates in both low-data and limited-training-budget settings: with only one demonstration per task, it achieves over 80% success, whereas all other models remain below 40%. The gap between GLA and GLA (from scratch), which share the same VLM backbone, indicates that the improved adaptation efficiency cannot be attributed to the VLM backbone alone.</p>
+  </div>
+  <figure class="wide panel reveal">
+    <div class="panel-head">
+      <p class="panel-title">Average success across the four LIBERO suites (%)</p>
+      <ul class="legend"><li><i class="sw ln ours"></i>GLA</li><li><i class="sw ln ours dash"></i>GLA (from scratch)</li><li><i class="sw ln pi"></i><span><i>&pi;</i><sub>0.5</sub></span></li><li><i class="sw ln gr"></i>GR00T N1.7</li></ul>
+    </div>
+    <div class="lines">
+      <div id="eff-demos"></div>
+      <div id="eff-epochs"></div>
+    </div>
+    <figcaption>Average success rates across the four LIBERO suites. Left: finetuning with K demonstrations per task. Right: finetuning on the full LIBERO dataset for a limited number of epochs.</figcaption>
+  </figure>
+</section>
+
+<section class="sec band closing">
+  <div class="prose reveal">
+    <p>We introduced GLA, a generalist vision-language-action model pretrained on approximately 14.1k hours of heterogeneous human and robot videos by jointly learning latent actions and continuous robot actions. To provide latent action supervision, we developed MVP-LAM v2, an extension of MVP-LAM that learns task-relevant and view-consistent latent actions and supports integration with generalist VLA architectures. We evaluated GLA against existing generalist manipulation policies in simulation and real-world environments across three key capabilities: task-specific adaptation, out-of-distribution robustness, and zero-shot task generalization. Our experiments demonstrate that GLA achieves strong performance across all three settings. Our ablation studies show that both MVP-LAM v2 latent action supervision and heterogeneous video pretraining are important for out-of-distribution robustness and zero-shot generalization.</p>
+  </div>
+</section>
+
+<section class="sec" id="cite">
+  <div class="prose">
+    <h2>BibTeX</h2>
+    <div class="bibtex">
+      <button type="button" class="copy" id="copy-bib">Copy BibTeX</button>
+<pre id="bib">@misc{lee2026generalistlatentactionsrealworld,
+  title         = {A Generalist via Latent Actions for Real-World Robot Manipulation},
+  author        = {Jung Min Lee and Kyuhwan Shim and Dowon Kim and Jisung Kim and
+                   Sihaeng Lee and Seung Hwan Kim and Jinhyung Kim and Jungwoo Lee},
+  year          = {2026},
+  eprint        = {2612.18079},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.RO},
+  url           = {https://arxiv.org/abs/2612.18079}
+}</pre>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="credits">
+  <div class="prose">
+    <h2>Data credits</h2>
+    <p>The robot camera images in the architecture figures of the overview video are from <a href="https://droid-dataset.github.io/" target="_blank" rel="noopener">DROID</a> (<a href="https://arxiv.org/abs/2403.12945" target="_blank" rel="noopener">Khazatsky et al., 2024</a>), licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. They were cropped, resized and combined with graphics.</p>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <p>Physical Intelligence Lab, LG AI Research &middot; Seoul National University</p>
+</footer>
+
+<div id="tip" role="tooltip" hidden></div>
+<dialog id="lightbox" aria-label="Enlarged video">
+  <button type="button" class="lb-close" aria-label="Close">&times;</button>
+  <video id="lb-video" controls muted loop playsinline></video>
+  <p id="lb-cap"></p>
+</dialog>
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js"}}</script>
+<script type="module" src="ep3d.js?v=20261119c"></script>
+<script type="module" src="ood3d.js?v=26"></script>
+<script type="module" src="env3d.js?v=16"></script>
+<script src="main.js?v=20261214a"></script>
+<script src="figure-explorer.js?v=8"></script>
+</body>
+</html>
