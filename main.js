@@ -517,7 +517,7 @@ const fullName = (name) => name.replace('Molmo Act2', 'MolmoAct2').replace('Uni 
 
 const SIM_SCALE = {
   'LIBERO': { lo: 90, top: 100, ticks: [90, 95, 100] },
-  'RoboCasa-GR1': { top: 60, ticks: [0, 20, 40, 60] },
+  'RoboCasa-GR1 Tabletop': { top: 65, ticks: [0, 20, 40, 60] },
   'LIBERO-Plus': { lo: 40, top: 100, ticks: [40, 60, 80, 100] },
   'LIBERO-Para': { lo: 30, top: 90, ticks: [30, 50, 70, 90] },
   'RoboLab-120': { top: 30, ticks: [0, 10, 20, 30] },
@@ -527,7 +527,7 @@ const SIM_SCALE = {
 const SIM_MODELS = ['GLA', 'Molmo Act2', 'GR00T N1.7', 'GR00T N1.6', 'π0.5', 'π0', 'Uni VLA', 'MVP- LAM'];
 const SIM = [
   ['LIBERO', [99.2, 97.2, 97.0, 97.9, 96.9, 94.2, 95.2, 94.1]],
-  ['RoboCasa-GR1', [58.0, 35.4, 44.5, 47.6, 31.0, 21.8, null, null]],
+  ['RoboCasa-GR1 Tabletop', [60.8, 35.4, 44.5, 47.6, 31.0, 21.8, null, null]],
   ['LIBERO-Plus', [92.9, 88.5, 75.9, 64.3, 85.7, 53.6, 51.1, 46.9]],
   ['LIBERO-Para', [85.0, 84.6, 71.2, 71.8, 71.4, 50.9, 51.3, 33.2]],
   ['RoboLab-120', [29.2, 11.9, 8.6, 7.2, 28.0, 5.0, 0.9, 0.0]],
